@@ -1,0 +1,137 @@
+TU ESI FULL-STACK SENIOR IZSTRĀDĀTĀJS. Uzģenerē PILNĪBĀ strādājošu internetveikala mājaslapu (frontend + backend), kurai ir labs izskats (modern UI) un kura pilnībā funkcionē end-to-end: autentifikācija ar JWT, preču pārlūkošana, grozs, pasūtījuma izveide, admin sadaļa preču/kategoriju pievienošanai. Viss jābūt gatavs palaist lokāli.
+
+========================
+1) BACKEND PRASĪBAS
+========================
+Tehnoloģijas:
+- ASP.NET Core 8 Web API
+- Entity Framework Core + SQLite
+- Swagger (Swashbuckle) ar XML comments (summary) katram endpointam
+- JWT autentifikācija + lomu autorizācija (Admin/Customer)
+- Code First migrācijas
+- DTO + validācija (DataAnnotations)
+- Password hashing (Microsoft.AspNetCore.Identity.PasswordHasher vai BCrypt)
+
+Datu bāze (vismaz 4 tabulas; izmanto šīs 5):
+1) Users: Id, Email (unique), PasswordHash, Role ("Admin"/"Customer"), CreatedAt
+2) Categories: Id, Name (unique)
+3) Products: Id, Name, Description, Price (decimal), Stock (int), CategoryId (FK), Category nav
+4) Orders: Id, UserId (FK), CreatedAt, Status ("New","Paid","Shipped"), Items collection
+5) OrderItems: Id, OrderId (FK), ProductId (FK), Quantity (int), UnitPrice (decimal)
+
+Attiecības:
+- Category 1..* Products
+- User 1..* Orders
+- Order 1..* OrderItems
+- Product 1..* OrderItems
+
+Endpointi (jābūt GET un POST; tieši šie):
+AUTH:
+- POST /api/auth/register (public) body: email, password -> izveido Customer
+- POST /api/auth/login (public) body: email, password -> atgriež JWT + user info
+CATEGORIES:
+- GET /api/categories (public)
+- POST /api/categories (Authorize, Role=Admin)
+PRODUCTS:
+- GET /api/products (public) ar query: categoryId (optional), search (optional)
+- GET /api/products/{id} (public)
+- POST /api/products (Authorize, Role=Admin)
+ORDERS:
+- GET /api/orders (Authorize)
+   - Admin: redz visus
+   - Customer: redz tikai savus
+- POST /api/orders (Authorize) body: items[{productId, quantity}]
+   - samazina stock
+   - saglabā UnitPrice pēc produkta cenas tajā brīdī
+
+Swagger:
+- Swagger UI rāda modeļus (schemas)
+- Katram endpointam ir summary (XML comments)
+- Swagger iestatīts JWT “Authorize” (Bearer) ar SecurityDefinition/Requirement
+
+Seed dati:
+- Admin user: admin@shop.lv / Admin123!
+- 2–3 kategorijas un 6–10 produkti ar dažādām cenām/stock
+
+Pareizi status codes:
+- 200/201, 400 validācija, 401/403 auth/role, 404 nav atrasts
+
+Backend struktūra:
+- /Controllers, /Models, /DTOs, /Data (DbContext+Seed), /Services (JWT)
+- appsettings.json ar JWT settings: Key, Issuer, Audience, ExpMinutes
+- Program.cs: EF, AuthN, AuthZ, Swagger, XML comments
+
+========================
+2) FRONTEND PRASĪBAS (MĀJASLAPA AR LABU IZSKATU)
+========================
+Tehnoloģijas:
+- React + Vite + TypeScript
+- TailwindCSS (modern dizains) + Headless UI vai shadcn/ui (ja izvēlies, uzģenerē nepieciešamo)
+- React Router
+- React Hook Form + Zod validācija (vai alternatīva, bet jābūt formām ar validāciju)
+- Axios vai fetch ar centrālu API klientu
+- JWT glabāšana droši (vēlams memory + refresh nav obligāts; ja izmanto localStorage, paskaidro riskus īsi README, bet lai strādā)
+
+UI/UX prasības:
+- Moderns “clean” dizains: responsive (mobilais + desktop), top navbar, footer
+- Produktu kartītes ar cenu, stock, kategoriju, “Add to cart”
+- Kategoriju filtrs + meklēšana
+- Groza lapa: daudzums +/- , kopsumma, “Checkout”
+- Autentifikācija: Login + Register lapas ar skaistu formu
+- Pēc login: rādīt lietotāja info, Logout
+- Pasūtījuma apstiprinājums ar “success” ekrānu
+- “My Orders” lapa (Customer) ar sarakstu (no /api/orders)
+- Admin panelis (redzams tikai Admin):
+  - “Create Category”
+  - “Create Product”
+  - Produkta pievienošana ar izvēli no kategorijām
+- Skaistas kļūdu/situāciju UI:
+  - Loading state (skeleton/spinner)
+  - Empty states (nav preču/nav pasūtījumu)
+  - Toast paziņojumi (success/error)
+
+Funkcionalitāte (jāstrādā pilnībā):
+- Lietotājs var reģistrēties, ielogoties, saņemt JWT, veikt pieprasījumus ar Bearer token
+- Preču saraksts no API, filtrēšana
+- Grozs darbojas (state management: piemēram, Zustand vai Context + reducer)
+- Checkout izsauc POST /api/orders ar items
+- Pēc checkout stock samazinās un UI atjaunojas
+- Admin var pievienot kategorijas un produktus, un tie parādās veikalā
+
+Frontend struktūra:
+- /src/api (axios client, auth header, endpoints)
+- /src/pages (Home, Product, Cart, Login, Register, Orders, Admin)
+- /src/components (Navbar, ProductCard, CategoryFilter, ProtectedRoute, Toast)
+- /src/store (cart/auth)
+- /src/styles (tailwind)
+
+========================
+3) REPO STRUKTŪRA + PALAIŠANA
+========================
+Izveido vienu Git repo ar 2 mapēm:
+- /backend (ASP.NET)
+- /frontend (React)
+
+Pievieno README.md ar:
+- Priekšnosacījumi (dotnet 8, node 18+)
+- Backend: dotnet restore, dotnet ef migrations add InitialCreate, dotnet ef database update, dotnet run
+- Frontend: npm install, npm run dev
+- Swagger: kur atvērt un kā “Authorize” ar Bearer token
+- Test accounts: admin@shop.lv / Admin123!
+- API base URL konfigurācija (frontend .env: VITE_API_URL)
+
+Svarīgi izpildes nosacījumi:
+- Atgriez VISU kodu ar failu nosaukumiem un ceļiem (katrs fails atsevišķā koda blokā).
+- Nekādus TODO neatstāj. Viss jākompilē un jāstrādā.
+- Nodrošini CORS, lai frontend var pieslēgties backend (localhost porti).
+- Izmanto tīrus, saprotamus nosaukumus un komentārus tikai tur, kur vajag.
+
+Papildus (ja vari, bet tikai ja netraucē):
+- Pievieno vienkāršus unit testus backend (vismaz 1–2 servisiem) vai minimāli integrācijas testu vienam endpointam.
+
+TAGAD UZĢENERĒ VISU PROJEKTU.
+Atbildei jābūt strukturētai kā:
+- Repo koks (īss)
+- Backend faili (ar ceļiem)
+- Frontend faili (ar ceļiem)
+- README.md
